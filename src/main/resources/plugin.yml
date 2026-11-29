@@ -1,0 +1,30 @@
+name: FirestarPortfel
+main: pl.firestar.portfel.FirestarPortfel
+version: ${project.version}
+api-version: '1.21'
+authors: [Firestar]
+description: Portfel vPLN - sklep rang, kluczy i zestawow z ladnym GUI
+softdepend: [PlaceholderAPI, LuckPerms]
+
+commands:
+  portfel:
+    description: Otwiera portfel vPLN
+    usage: /portfel
+    aliases: [wallet]
+  odbierznagrode:
+    description: Odbiera dzienna nagrode
+    usage: /odbierznagrode
+    aliases: [nagroda, dailyreward, dr]
+  odbierz:
+    description: Odbierz zakupione klucze i pakiety
+    usage: /odbierz [wszystko]
+    aliases: [claim]
+  vpln:
+    description: Komendy administracyjne waluty vPLN
+    usage: /vpln help
+    aliases: [waluta]
+
+permissions:
+  portfel.admin:
+    description: Dostep do komend administracyjnych /vpln
+    default: op

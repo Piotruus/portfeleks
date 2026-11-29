@@ -1,0 +1,621 @@
+# ======================================================================
+#  FirestarPortfel  -  config.yml
+#  Po zmianach wpisz /vpln reload
+# ----------------------------------------------------------------------
+#  FORMATOWANIE TEKSTU
+#    &a &l &n ...                     kolory i style
+#    &#RRGGBB                         kolor hex, np. &#FF6700
+#    {sc}Tekst{/sc}                   male litery  ->  ᴛᴇᴋꜱᴛ
+#    {g:FF0000:FFAA00}Tekst{/g}       gradient (RGB)
+#    {g:FF0000:FFAA00:l}Tekst{/g}     gradient + pogrubienie
+#    UWAGA: {sc} zawsze na zewnatrz {g}:  {sc}{g:FF0000:FFAA00:l}Tekst{/g}{/sc}
+#
+#  PLACEHOLDERY W ITEMACH
+#    %price% (cena po promocji, razy ilosc)  %unit_price%  %old_price%
+#    %discount%  %after%  %missing%  %afford% (✔/✘)  %amount%
+#    %value% %save% %percent% (pakiety: wartosc zestawu / oszczednosc)
+#    %balance%  %spent%  %pending%  %currency%  %item%
+#
+#  PRODUKT (shop.<kategoria>.<id>):
+#    price, slot, material, name, lore, commands   (wymagane)
+#    deliver: odbierz      - produkt trafia do /odbierz (komendy leca dopiero przy odbiorze)
+#    quantity: true        - LPM kup 1 sztuke, PPM wpisz ilosc na czacie
+#    value: 61.50          - wartosc zestawu (pokazuje oszczednosc w pakietach)
+#    custom-model-data: 3  - model z resource packa (ikona w sklepie i w /odbierz)
+#    glow / enabled / permission / broadcast / required-slots / amount
+#  Komendy wykonuje konsola, %player% = nick. Sloty produktow: 10-16, 19-25, 28-34.
+# ======================================================================
+
+currency:
+  name: "vPLN"
+  starting-balance: 0.00
+
+settings:
+  default-category: "rangi"      # co otwiera /portfel
+  confirm-purchase: true         # okno "Potwierdz zakup"
+  max-quantity: 100              # max ilosc kluczy wpisywana na czacie
+  click-cooldown-ms: 250
+  autosave-minutes: 3
+  top-size: 10
+  join-daily-reminder: true
+  notify-player-on-admin-change: true
+  bossbar:                       # pasek na gorze ekranu po zakupie
+    enabled: true
+    color: YELLOW                # BLUE GREEN PINK PURPLE RED WHITE YELLOW
+    overlay: PROGRESS            # PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20
+    seconds: 4
+  transfer:
+    enabled: true                # /portfel przelej <gracz> <kwota>
+    min: 0.10
+
+# CODZIENNA NAGRODA ("kwota:waga") - wieksza waga = wieksza szansa
+daily:
+  cooldown-hours: 24
+  rewards:
+    - "0.10:30"
+    - "0.20:22"
+    - "0.30:15"
+    - "0.50:12"
+    - "0.75:8"
+    - "1.00:6"
+    - "1.50:4"
+    - "2.00:3"
+
+# Dzwieki "dzwiek;glosnosc;wysokosc" (puste = brak)
+sounds:
+  open: "block.ender_chest.open;0.6;1.4"
+  category: "ui.button.click;0.7;1.5"
+  click: "ui.button.click;0.6;1.2"
+  buy: "entity.player.levelup;0.8;1.2"
+  error: "entity.villager.no;0.8;1.0"
+  daily: "entity.experience_orb.pickup;1.0;1.0"
+
+# ----------------------------------------------------------------------
+# GUI
+# ----------------------------------------------------------------------
+gui:
+  title: "&8{sc}Portfel » %category%{/sc}"
+  confirm-title: "&8{sc}Potwierdź zakup{/sc}"
+  claim-title: "&8{sc}Odbierz{/sc}"
+  animation:
+    enabled: true
+    delay-ticks: 2
+
+  # Ramka: O = pomaranczowe szklo, R = czerwone, G = szare, W = przezroczyste,
+  # _ = puste (tu wchodza produkty i przyciski). Znaki definiuje "legend".
+  layout:
+    - "ORG___GRO"
+    - "R_______R"
+    - "W_______W"
+    - "R_______R"
+    - "OWWWWWWWO"
+  simple:                        # okno potwierdzenia i /odbierz
+    layout:
+      - "ORGGGGGRO"
+      - "R_______R"
+      - "W_______W"
+      - "R_______R"
+      - "OWWWWWWWO"
+  legend:
+    O: {material: ORANGE_STAINED_GLASS_PANE, name: "&7", hide-tooltip: true}
+    R: {material: RED_STAINED_GLASS_PANE, name: "&7", hide-tooltip: true}
+    G: {material: GRAY_STAINED_GLASS_PANE, name: "&7", hide-tooltip: true}
+    W: {material: GLASS_PANE, name: "&7", hide-tooltip: true}
+
+  lore-buy:
+    - ""
+    - "&a▌ &#7DFF8FKliknij, aby zakupić ten produkt."
+  lore-qty:
+    - ""
+    - "&a▌ &aLPM&7: kup &f1 sztukę"
+    - "&e▌ &ePPM&7: kup więcej sztuk &8(wpisujesz ilość)"
+  lore-no-permission:
+    - ""
+    - "&c▌ &#FF6B6BNie możesz kupić tego produktu."
+  lore-discount:
+    - " &8 ▫ &7Promocja: &#FF00D9-%discount%% &8(&7&m%old_price% %currency%&8)"
+  lore-selected:
+    - "&a▌ &#7DFF8FAktualnie wybrana kategoria."
+
+  # Przycisk /odbierz (prawy gorny)
+  top:
+    claim:
+      slot: 6
+      material: ENDER_CHEST
+      name: "{sc}{g:FF7A00:FFC266:l}Odbierz zakupy{/g}{/sc}"
+      lore:
+        - ""
+        - " &8 ▫ &7Do odebrania: &#FF9A2E%pending% &7szt."
+        - " &8 ▫ &7Klucze i pakiety trafiają do &f/odbierz&7."
+        - ""
+        - "&a▌ &#7DFF8FKliknij, aby otworzyć."
+
+  # Dolny rzad: po lewej info, srodek saldo, po prawej nagroda
+  bottom:
+    info:
+      slot: 38
+      material: BOOK
+      name: "{sc}{g:FF3D00:FF9A2E:l}Jak doładować portfel?{/g}{/sc}"
+      lore:
+        - ""
+        - " &8 ▫ &7Dzięki &#FFC766codziennym &7nagrodom: &f/odbierznagrode&7."
+        - " &8 ▫ &7Z &#FF6B3Dkonkursów &7organizowanych przez &fserwer&7."
+        - " &8 ▫ &7Po &#FF9A2Ezakupie &7doładowania na stronie:"
+        - "   &fwww.firestar.pl"
+    balance:
+      slot: 40
+      material: RAW_GOLD
+      name: "{sc}{g:FFD400:FFF27A:l}Stan twojego portfela{/g}{/sc}"
+      lore:
+        - ""
+        - " &8 ▫ &7Posiadasz: &#FFE23D%balance% %currency%"
+        - " &8 ▫ &7Wydano łącznie: &#FFE23D%spent% %currency%"
+        - ""
+        - " &8 ▫ &7Obok znajdziesz informację, jak"
+        - " &8   &7zdobyć więcej &f%currency%&7."
+    daily:
+      slot: 42
+      material: CHEST_MINECART
+      name: "{sc}{g:FF7A00:FFC266:l}Odbierz codzienną nagrodę!{/g}{/sc}"
+      lore-ready:
+        - ""
+        - " &8 ▫ &7Odbierz od &#FFC766%min% %currency% &7do &#FFC766%max% %currency% &7dziennie!"
+        - " &8 ▫ &7Im większa kwota, tym mniejsza szansa."
+        - ""
+        - "&a▌ &#7DFF8FKliknij, aby odebrać nagrodę!"
+      lore-cooldown:
+        - ""
+        - " &8 ▫ &7Odbierz od &#FFC766%min% %currency% &7do &#FFC766%max% %currency% &7dziennie!"
+        - " &8 ▫ &7Kolejna nagroda za: &#FF6B6B%time%"
+
+  # Okno potwierdzenia
+  confirm:
+    accept:
+      slot: 20
+      material: LIME_BANNER
+      name: "{sc}{g:3DFF3D:B7FFB7:l}Potwierdź zakup{/g}{/sc}"
+      lore:
+        - ""
+        - " &8 ▫ &#FF3D3DUWAGA! &7Przed zakupem sprawdź,"
+        - " &8   &7czy masz miejsce w ekwipunku!"
+        - ""
+        - "&a▌ &#7DFF8FKliknij, aby zakupić produkt!"
+    product:
+      slot: 22
+      material: PAPER
+      name: "&7Produkt: &f%item%"
+      lore:
+        - ""
+        - " &8 ▫ &7Ilość: &f%amount%"
+        - " &8 ▫ &7Koszt: &#FFE23D&n%price% %currency%"
+        - " &8 ▫ &7Po zakupie zostanie: &f%after% %currency%"
+    cancel:
+      slot: 24
+      material: RED_BANNER
+      name: "{sc}{g:FF1A00:FF8A5C:l}Anuluj zakup{/g}{/sc}"
+      lore:
+        - ""
+        - "&a▌ &#7DFF8FKliknij, aby wrócić do sklepu."
+
+  # Okno /odbierz
+  claim:
+    back:
+      slot: 4
+      material: ARROW
+      name: "{sc}{g:FF7A00:FFC266:l}Wróć do sklepu{/g}{/sc}"
+      lore:
+        - ""
+        - "&a▌ &#7DFF8FKliknij, aby wrócić."
+    empty:
+      slot: 22
+      material: BARRIER
+      name: "{sc}{g:FF1A00:FF8A5C:l}Brak przedmiotów{/g}{/sc}"
+      lore:
+        - ""
+        - " &8 ▫ &7Nie masz nic do odebrania."
+    item-lore:
+      - ""
+      - " &8 ▫ &7Do odebrania: &f%amount%"
+      - ""
+      - "&a▌ &aLPM&7: odbierz &f1 sztukę"
+      - "&e▌ &ePPM&7: odbierz &fwszystkie"
+
+# ----------------------------------------------------------------------
+# KATEGORIE (gorny rzad)
+# ----------------------------------------------------------------------
+categories:
+  rangi:
+    slot: 3
+    title: "&#3DFF3DRangi"
+    material: LIME_BANNER
+    name: "{g:3DFF3D:B7FFB7:l}★{/g} &8▌ {sc}{g:3DFF3D:B7FFB7:l}Rangi{/g}{/sc}"
+    lore:
+      - ""
+      - " &8 ▫ &7W tej sekcji zakupisz &#3DFF3Drangi&7, których"
+      - " &8 ▫ &7okres każdej z nich trwa &#3DFF3D&n14 dni&7."
+    cta: "&a▌ &#7DFF8FKliknij, aby zobaczyć rangi."
+  klucze:
+    slot: 4
+    title: "&#00D9FFKlucze"
+    material: TRIPWIRE_HOOK
+    name: "{g:00D9FF:B3FFFF:l}✎{/g} &8▌ {sc}{g:00D9FF:B3FFFF:l}Klucze{/g}{/sc}"
+    lore:
+      - ""
+      - " &8 ▫ &7W tej sekcji zakupisz &#00D9FFklucze&7, dzięki którym"
+      - " &8 ▫ &7zdobędziesz &#00D9FF&npotrzebne przedmioty &7do rozgrywki."
+    cta: "&a▌ &#7DFF8FKliknij, aby zobaczyć klucze."
+  pakiety:
+    slot: 5
+    title: "&#FF7A00Pakiety"
+    material: CHEST
+    name: "{g:FF7A00:FFC266:l}✦{/g} &8▌ {sc}{g:FF7A00:FFC266:l}Pakiety{/g}{/sc}"
+    lore:
+      - ""
+      - " &8 ▫ &7W tej sekcji zakupisz &#FF9A2Epakiety&7, które są"
+      - " &8 ▫ &7najbardziej &#FF9A2E&nopłacalne &7i zawierają dużo kluczy."
+    cta: "&a▌ &#7DFF8FKliknij, aby zobaczyć pakiety."
+
+# ----------------------------------------------------------------------
+# SKLEP
+# ----------------------------------------------------------------------
+shop:
+  rangi:
+    vip:
+      slot: 20
+      price: 9.99
+      material: YELLOW_BANNER
+      name: "{sc}&fRanga: {g:FFD400:FFF27A:l}VIP{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FFD400:FFF27A:l}▌{/g} {g:FFD400:FFF27A}Informacje:{/g}"
+        - " &8 ▫ &7Koszt rangi: &#FFE23D%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FFE23Dwww.firestar.pl"
+        - " &8 ▫ &7Czas trwania rangi: &#FFE23D14 dni"
+        - ""
+        - "{g:FFD400:FFF27A:l}▌{/g} {g:FFD400:FFF27A}Przywileje:{/g}"
+        - " &8 ▫ &#FFE23D/kit vip &8» &7Zestaw VIP."
+        - " &8 ▫ &#FFE23D/repair &8» &7Możliwość naprawy przedmiotów."
+        - " &8 ▫ &#FFE23D/ec, /enderchest &8» &7Możliwość otwierania enderchesta."
+        - " &8 ▫ &#FFE23D/workbench &8» &7Możliwość otwierania craftingów."
+        - " &8 ▫ &7Możliwość wystawienia &#FFE23D5 przedmiotów &7na rynku."
+        - " &8 ▫ &7Otrzymujesz &#FFE23D20$ &7za zabójstwo."
+      commands:
+        - "lp user %player% parent addtemp vip 14d"
+    svip:
+      slot: 21
+      price: 19.99
+      material: ORANGE_BANNER
+      name: "{sc}&fRanga: {g:FF7A00:FFC266:l}SVIP{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FF7A00:FFC266:l}▌{/g} {g:FF7A00:FFC266}Informacje:{/g}"
+        - " &8 ▫ &7Koszt rangi: &#FF9A2E%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FF9A2Ewww.firestar.pl"
+        - " &8 ▫ &7Czas trwania rangi: &#FF9A2E14 dni"
+        - ""
+        - "{g:FF7A00:FFC266:l}▌{/g} {g:FF7A00:FFC266}Przywileje:{/g}"
+        - " &8 ▫ &#FF9A2E/kit svip &8» &7Zestaw SVIP."
+        - " &8 ▫ &#FF9A2E/repair &8» &7Możliwość naprawy przedmiotów."
+        - " &8 ▫ &#FF9A2E/repair all &8» &7Możliwość naprawy wszystkich przedmiotów."
+        - " &8 ▫ &#FF9A2E/ec, /enderchest &8» &7Możliwość otwierania enderchesta."
+        - " &8 ▫ &#FF9A2E/workbench &8» &7Możliwość otwierania craftingów."
+        - " &8 ▫ &7Możliwość wystawienia &#FF9A2E7 przedmiotów &7na rynku."
+        - " &8 ▫ &7Otrzymujesz &#FF9A2E30$ &7za zabójstwo."
+      commands:
+        - "lp user %player% parent addtemp svip 14d"
+    mvip:
+      slot: 23
+      price: 29.99
+      material: PURPLE_BANNER
+      name: "{sc}&fRanga: {g:8A00FF:D49CFF:l}MVIP{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:8A00FF:D49CFF:l}▌{/g} {g:8A00FF:D49CFF}Informacje:{/g}"
+        - " &8 ▫ &7Koszt rangi: &#B04DFF%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#B04DFFwww.firestar.pl"
+        - " &8 ▫ &7Czas trwania rangi: &#B04DFF14 dni"
+        - ""
+        - "{g:8A00FF:D49CFF:l}▌{/g} {g:8A00FF:D49CFF}Przywileje:{/g}"
+        - " &8 ▫ &#B04DFF/kit mvip &8» &7Zestaw MVIP."
+        - " &8 ▫ &#B04DFF/repair &8» &7Możliwość naprawy przedmiotów."
+        - " &8 ▫ &#B04DFF/repair all &8» &7Możliwość naprawy wszystkich przedmiotów."
+        - " &8 ▫ &#B04DFF/ec, /enderchest &8» &7Możliwość otwierania enderchesta."
+        - " &8 ▫ &#B04DFF/workbench &8» &7Możliwość otwierania craftingów."
+        - " &8 ▫ &#B04DFF/anvil &8» &7Możliwość otwierania kowadła."
+        - " &8 ▫ &7Możliwość wystawienia &#B04DFF10 przedmiotów &7na rynku."
+        - " &8 ▫ &7Otrzymujesz &#B04DFF50$ &7za zabójstwo."
+      commands:
+        - "lp user %player% parent addtemp mvip 14d"
+    fire:
+      slot: 24
+      price: 39.99
+      material: RED_BANNER
+      glow: true
+      name: "{sc}&fRanga: {g:FF1A00:FF8A5C:l}FIRE{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FF1A00:FF8A5C:l}▌{/g} {g:FF1A00:FF8A5C}Informacje:{/g}"
+        - " &8 ▫ &7Koszt rangi: &#FF4D2E%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FF4D2Ewww.firestar.pl"
+        - " &8 ▫ &7Czas trwania rangi: &#FF4D2E14 dni"
+        - ""
+        - "{g:FF1A00:FF8A5C:l}▌{/g} {g:FF1A00:FF8A5C}Przywileje:{/g}"
+        - " &8 ▫ &#FF4D2E/kit fire &8» &7Zestaw FIRE."
+        - " &8 ▫ &#FF4D2E/repair &8» &7Możliwość naprawy przedmiotów."
+        - " &8 ▫ &#FF4D2E/repair all &8» &7Możliwość naprawy wszystkich przedmiotów."
+        - " &8 ▫ &#FF4D2E/ec, /enderchest &8» &7Możliwość otwierania enderchesta."
+        - " &8 ▫ &#FF4D2E/workbench &8» &7Możliwość otwierania craftingów."
+        - " &8 ▫ &#FF4D2E/anvil &8» &7Możliwość otwierania kowadła."
+        - " &8 ▫ &7Możliwość wystawienia &#FF4D2E15 przedmiotów &7na rynku."
+        - " &8 ▫ &7Otrzymujesz &#FF4D2E100$ &7za zabójstwo."
+      commands:
+        - "lp user %player% parent addtemp fire 14d"
+
+  klucze:
+    eventowy:
+      slot: 20
+      price: 7.5
+      material: TRIPWIRE_HOOK
+      custom-model-data: 200
+      quantity: true
+      deliver: odbierz
+      name: "{sc}&fKlucz: {g:00D9FF:B3FFFF:l}Eventowy{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:00D9FF:B3FFFF:l}▌{/g} {g:00D9FF:B3FFFF}Informacje:{/g}"
+        - " &8 ▫ &7Koszt klucza: &#55FFFF%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#55FFFFwww.firestar.pl"
+        - " &8 ▫ &7Klucz trafi do &#55FFFF/odbierz&7."
+      commands:
+        - "getcase give %player% eventowa 1"
+    kostiumow:
+      slot: 21
+      price: 9.0
+      material: TRIPWIRE_HOOK
+      custom-model-data: 100
+      quantity: true
+      deliver: odbierz
+      name: "{sc}&fKlucz: {g:FF2BD6:FFA3EE:l}Kostiumów{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FF2BD6:FFA3EE:l}▌{/g} {g:FF2BD6:FFA3EE}Informacje:{/g}"
+        - " &8 ▫ &7Koszt klucza: &#FF5CE1%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FF5CE1www.firestar.pl"
+        - " &8 ▫ &7Klucz trafi do &#FF5CE1/odbierz&7."
+      commands:
+        - "getcase give %player% kostiumow 1"
+    zwierzakow:
+      slot: 23
+      price: 7.0
+      material: TRIPWIRE_HOOK
+      custom-model-data: 3
+      quantity: true
+      deliver: odbierz
+      name: "{sc}&fKlucz: {g:FFD400:FFF27A:l}Zwierzaków{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FFD400:FFF27A:l}▌{/g} {g:FFD400:FFF27A}Informacje:{/g}"
+        - " &8 ▫ &7Koszt klucza: &#FFE23D%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FFE23Dwww.firestar.pl"
+        - " &8 ▫ &7Klucz trafi do &#FFE23D/odbierz&7."
+      commands:
+        - "getcase give %player% zwierzakow 1"
+    firebox:
+      slot: 24
+      price: 14.99
+      material: RED_SHULKER_BOX
+      glow: true
+      quantity: true
+      deliver: odbierz
+      name: "{sc}{g:FF3300:FFAA00:l}FireBox{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FF3300:FFAA00:l}▌{/g} {g:FF3300:FFAA00}Informacje:{/g}"
+        - " &8 ▫ &7Jest to przedmiot zdobyty podczas"
+        - " &8   &fWydarzenia SERWEROWA 2026&7!"
+        - " &8 ▫ &7Skrzynka z unikatowymi nagrodami."
+        - ""
+        - " &8 ▫ &7Koszt FireBoxa: &#FF6A00%price% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FF6A00www.firestar.pl"
+        - " &8 ▫ &7FireBox trafi do &#FF6A00/odbierz&7."
+      # Komenda nadajaca FireBox (jak podales). Jesli nazwa jest inna - zmien tutaj:
+      commands:
+        - "nadaj-skrzynie 2 %player%"
+
+  pakiety:
+    maly:
+      slot: 20
+      price: 49.99
+      value: 61.5
+      material: IRON_BLOCK
+      deliver: odbierz
+      name: "{sc}{g:FFFFFF:B5B5B5:l}Mały pakiet kluczy{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FFFFFF:B5B5B5:l}▌{/g} {g:FFFFFF:B5B5B5}Informacje:{/g}"
+        - " &8 ▫ &7Wartość zestawu: &c&m%value% %currency%"
+        - " &8 ▫ &7Koszt pakietu: &#DADADA%price% %currency% &8(&a-%percent%%&8)"
+        - " &8 ▫ &7Oszczędzasz: &#DADADA%save% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#DADADAwww.firestar.pl"
+        - ""
+        - "{g:FFFFFF:B5B5B5:l}▌{/g} {g:FFFFFF:B5B5B5}Zawartość pakietu:{/g}"
+        - " &8 ▫ &f2x {sc}{g:FF2BD6:FFA3EE:l}Klucz Kostiumów{/g}{/sc}"
+        - " &8 ▫ &f3x {sc}{g:00D9FF:B3FFFF:l}Klucz Eventowy{/g}{/sc}"
+        - " &8 ▫ &f3x {sc}{g:FFD400:FFF27A:l}Klucz Zwierzaków{/g}{/sc}"
+        - ""
+        - " &8 ▫ &7Klucze trafią do &#DADADA/odbierz&7."
+      commands:
+        - "getcase give %player% kostiumow 2"
+        - "getcase give %player% eventowa 3"
+        - "getcase give %player% zwierzakow 3"
+    sredni:
+      slot: 22
+      price: 99.99
+      value: 134.0
+      material: GOLD_BLOCK
+      deliver: odbierz
+      name: "{sc}{g:FFC800:FFF09A:l}Średni pakiet kluczy{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FFC800:FFF09A:l}▌{/g} {g:FFC800:FFF09A}Informacje:{/g}"
+        - " &8 ▫ &7Wartość zestawu: &c&m%value% %currency%"
+        - " &8 ▫ &7Koszt pakietu: &#FFD633%price% %currency% &8(&a-%percent%%&8)"
+        - " &8 ▫ &7Oszczędzasz: &#FFD633%save% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FFD633www.firestar.pl"
+        - ""
+        - "{g:FFC800:FFF09A:l}▌{/g} {g:FFC800:FFF09A}Zawartość pakietu:{/g}"
+        - " &8 ▫ &f6x {sc}{g:FF2BD6:FFA3EE:l}Klucz Kostiumów{/g}{/sc}"
+        - " &8 ▫ &f6x {sc}{g:00D9FF:B3FFFF:l}Klucz Eventowy{/g}{/sc}"
+        - " &8 ▫ &f5x {sc}{g:FFD400:FFF27A:l}Klucz Zwierzaków{/g}{/sc}"
+        - ""
+        - " &8 ▫ &7Klucze trafią do &#FFD633/odbierz&7."
+      commands:
+        - "getcase give %player% kostiumow 6"
+        - "getcase give %player% eventowa 6"
+        - "getcase give %player% zwierzakow 5"
+    duzy:
+      slot: 24
+      price: 199.99
+      value: 282.0
+      material: ORANGE_CONCRETE
+      deliver: odbierz
+      glow: true
+      name: "{sc}{g:FF7A00:FFB566:l}Duży pakiet kluczy{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FF7A00:FFB566:l}▌{/g} {g:FF7A00:FFB566}Informacje:{/g}"
+        - " &8 ▫ &7Wartość zestawu: &c&m%value% %currency%"
+        - " &8 ▫ &7Koszt pakietu: &#FF9A2E%price% %currency% &8(&a-%percent%%&8)"
+        - " &8 ▫ &7Oszczędzasz: &#FF9A2E%save% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FF9A2Ewww.firestar.pl"
+        - ""
+        - "{g:FF7A00:FFB566:l}▌{/g} {g:FF7A00:FFB566}Zawartość pakietu:{/g}"
+        - " &8 ▫ &f12x {sc}{g:FF2BD6:FFA3EE:l}Klucz Kostiumów{/g}{/sc}"
+        - " &8 ▫ &f12x {sc}{g:00D9FF:B3FFFF:l}Klucz Eventowy{/g}{/sc}"
+        - " &8 ▫ &f12x {sc}{g:FFD400:FFF27A:l}Klucz Zwierzaków{/g}{/sc}"
+        - ""
+        - " &8 ▫ &7Klucze trafią do &#FF9A2E/odbierz&7."
+      commands:
+        - "getcase give %player% kostiumow 12"
+        - "getcase give %player% eventowa 12"
+        - "getcase give %player% zwierzakow 12"
+
+# ----------------------------------------------------------------------
+# WIADOMOSCI (tekst = czat; sekcja = chat/title/subtitle/actionbar/fade-in/stay/fade-out)
+# ----------------------------------------------------------------------
+messages:
+  no-permission: "&#FF0000&l✘ &7Brak uprawnień&f!"
+  only-player: "&#FF0000&l✘ &7Ta komenda jest dostępna tylko dla &fgraczy&7!"
+  player-not-found: "&#FF0000&l✘ &7Gracz &f%name% &7nie został znaleziony!"
+  invalid-amount: "&#FF0000&l✘ &7Nieprawidłowa wartość&f! &7Przykład: &f1.50"
+  unknown-category: "&#FF0000&l✘ &7Nie ma takiej kategorii!"
+  unknown-item: "&#FF0000&l✘ &7Nie ma takiego produktu!"
+  balance-self: "&#FEFF00&l● &7Twój stan konta: &f%balance% %currency%&7."
+  admin-check: "&#FEFF00&l● &7Portfel &f%player%&7: &f%balance% %currency%&7, wydane: &f%spent% %currency%&7."
+  not-enough:
+    chat: "&#FF0000&l✘ &7Nie masz wystarczająco &fpieniędzy&7! Brakuje: &f%missing% %currency%&7."
+    subtitle: "&#FF0000Brak pieniędzy&7!"
+  no-space: "&#FF0000&l✘ &7Nie masz wystarczająco miejsca w &fekwipunku&7! Potrzebne wolne sloty: &f%slots%&7."
+  bought:
+    chat: "&#1EFF00&l✔ &7Zakupiono: &f%item% &8(&fx%amount%&8) &7za &f%price% %currency%&7!"
+    subtitle: "&7Zakupiono &f%item%&7!"
+    fade-in: 10
+    stay: 40
+    fade-out: 10
+  bought-odbierz:
+    chat: "&#1EFF00&l✔ &7Zakupiono: &f%item% &8(&fx%amount%&8) &7za &f%price% %currency%&7! Odbierz komendą &#FFC766/odbierz&7."
+    subtitle: "&7Odbierz zakup komendą &#FFC766/odbierz&7!"
+    fade-in: 10
+    stay: 50
+    fade-out: 10
+  claimed: "&#1EFF00&l✔ &7Odebrano: &f%item% &8(&fx%amount%&8)&7!"
+  claim-empty: "&#FF0000&l✘ &7Nie masz nic do odebrania&f!"
+  pending-join: "&#FFC766&l● &7Masz &f%count% &7zakupów do odebrania! Wpisz &#FFC766/odbierz&7."
+  qty-prompt: "&#FFC766&l● &7Wpisz na czacie &filość &7sztuk produktu &f%item% &8(&71-%max%&8) &7lub &fanuluj&7."
+  qty-cancelled: "&#FF0000&l✘ &7Anulowano zakup&f!"
+  qty-invalid: "&#FF0000&l✘ &7Nieprawidłowa ilość&f! &7Podaj liczbę od &f1 &7do &f%max%&7."
+  bought-broadcast: "&#FFE300⭐ &7Gracz &f%player% &7zakupił &f%item%&7!"
+  bossbar-bought: "&#1EFF00&l✔ &7Kupiono &f%item% &8(&fx%amount%&8) &7za &#FEFF00%price% %currency%"
+  daily-wait:
+    chat: "&#FF0000&l✘ &7Musisz poczekać jeszcze &f%time% &7aby odebrać nagrodę&f!"
+    subtitle: "&7Poczekaj jeszcze &f%time%&7!"
+    fade-in: 10
+    stay: 40
+    fade-out: 10
+  daily-claimed:
+    chat: "&#1EFF00&l✔ &7Odebrano nagrodę: &f%amount% %currency%&7!"
+    subtitle: "&7Odebrano &f%amount% %currency%&7!"
+    fade-in: 10
+    stay: 40
+    fade-out: 10
+  daily-ready-join: "&#00E0FF&l● &7Czeka na Ciebie &#FFD700dzienna nagroda&7! Wpisz &f/odbierznagrode&7."
+  transfer-disabled: "&#FF0000&l✘ &7Przelewy są wyłączone&f!"
+  transfer-self: "&#FF0000&l✘ &7Nie możesz przelać pieniędzy sobie&f!"
+  transfer-min: "&#FF0000&l✘ &7Minimalny przelew to &f%min% %currency%&7."
+  transfer-sent: "&#1EFF00&l✔ &7Przelano &f%amount% %currency% &7graczowi &f%player%&7."
+  transfer-received: "&#1EFF00&l✔ &7Gracz &f%player% &7przelał Ci &f%amount% %currency%&7."
+  top-header: "&8&m          &r &#FFD700&lTOP %currency% &8&m          "
+  top-line: " &#FFD700%pos%. &f%player% &8- &#1EFF00%balance% %currency%"
+  top-empty: "&#FF0000&l✘ &7Brak danych&f!"
+  money-received: "&#1EFF00&l✔ &7Otrzymano &f%amount% %currency%&7. Stan konta: &f%balance%&7."
+  money-taken: "&#FF0000&l✘ &7Pobrano &f%amount% %currency%&7. Stan konta: &f%balance%&7."
+  admin-given: "&#1EFF00&l✔ &7Dodano &f%amount% %currency% &7graczowi &f%player%&7. Stan: &f%balance%&7."
+  admin-taken: "&#1EFF00&l✔ &7Zabrano &f%amount% %currency% &7graczowi &f%player%&7. Stan: &f%balance%&7."
+  admin-take-not-enough: "&#FF0000&l✘ &7Gracz &f%player% &7ma tylko &f%balance% %currency%&7."
+  admin-set: "&#1EFF00&l✔ &7Ustawiono stan gracza &f%player% &7na &f%balance% %currency%&7."
+  admin-reset: "&#1EFF00&l✔ &7Wyzerowano portfel gracza &f%player%&7."
+  admin-giveall: "&#1EFF00&l✔ &7Dodano &f%amount% %currency% &7wszystkim graczom online (&f%count%&7)."
+  admin-daily-reset: "&#1EFF00&l✔ &7Zresetowano dzienną nagrodę gracza &f%player%&7."
+  admin-reloaded:
+    chat: "&8» &fPlugin &7został &#08FB0Dpomyślnie &7przeładowany&7!"
+    actionbar: "&#08FB0DPlugin przeładowany pomyślnie!"
+  admin-grant: "&#1EFF00&l✔ &7Nadano produkt &f%item% &7graczowi &f%player% &7(bez opłaty)."
+  admin-promo-set: "&#1EFF00&l✔ &7Ustawiono globalną promocję na &f%percent%%&7."
+  admin-shop-line: " &8- &f%category%&7/&e%id% &8(&a%price%&8)"
+  promo-announcement:
+    chat: "&#FF00D9🔥 &7Rozpoczęła się &#FF00D9promocja &7w sklepie portfela: &f-%percent%%&7! Wpisz &f/portfel&7."
+    title: "&#FF00D9&lPROMOCJA"
+    subtitle: "&7Wszystko tańsze o &f-%percent%%&7!"
+    fade-in: 10
+    stay: 60
+    fade-out: 10
+  deposit-announcement:
+    chat: "&#FFE300⭐ &7Gracz &f%player% &7zakupił &#18FF00doładowanie portfela&7 o wartości &#FF00D9&n%amount% %currency%&7! Doładowanie kupisz na &fwww.firestar.pl&7!"
+    subtitle: "&f%player% &7zakupił &#18FF00%amount% %currency%&7 doładowania!"
+    fade-in: 10
+    stay: 50
+    fade-out: 10
+  help:
+    - "&8&m          &r &#FFD700&lPORTFEL &8&m          "
+    - " &#FFD700/portfel &8- &7otwiera portfel"
+    - " &#FFD700/portfel saldo &8- &7twój stan konta"
+    - " &#FFD700/odbierznagrode &8- &7dzienna nagroda"
+    - " &#FFD700/odbierz &8- &7odbierz zakupione klucze i pakiety"
+    - " &#FFD700/portfel przelej <gracz> <kwota> &8- &7przelew"
+    - " &#FFD700/portfel top &8- &7ranking"
+    - " &#FFD700/portfel <kategoria> &8- &7otwiera kategorię"
+  admin-help:
+    - "&8&m          &r &#FFD700&lVPLN ADMIN &8&m          "
+    - " &#FFD700/vpln dodaj <gracz> <kwota> [-g] &8- &7-g = ogłoszenie o doładowaniu"
+    - " &#FFD700/vpln zabierz <gracz> <kwota>"
+    - " &#FFD700/vpln ustaw <gracz> <kwota>"
+    - " &#FFD700/vpln sprawdz <gracz>"
+    - " &#FFD700/vpln reset <gracz>"
+    - " &#FFD700/vpln dodajwszystkim <kwota> &8(online)"
+    - " &#FFD700/vpln nagroda <gracz> &8- &7reset dziennej nagrody"
+    - " &#FFD700/vpln promocja <0-100> &8- &7globalna promocja"
+    - " &#FFD700/vpln kup <gracz> <kategoria> <id> &8- &7nadaj produkt za darmo"
+    - " &#FFD700/vpln sklep &8- &7lista produktów"
+    - " &#FFD700/vpln top"
+    - " &#FFD700/vpln reload"
