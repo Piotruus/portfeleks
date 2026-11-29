@@ -1,6 +1,8 @@
 package pl.firestar.portfel;
 
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -15,8 +17,15 @@ public final class ShopManager {
         this.plugin = plugin;
     }
 
+    /** Liczba rzedow menu = liczba linii w <path>.layout (1-6, domyslnie 5). */
+    public static int rows(FileConfiguration c, String path) {
+        int n = c.getStringList(path + ".layout").size();
+        return n <= 0 ? 5 : Math.max(1, Math.min(6, n));
+    }
+
     public void load() {
         categories.clear();
+        final int size = rows(plugin.getConfig(), "gui.layout") * 9;
         ConfigurationSection cs = plugin.getConfig().getConfigurationSection("categories");
         if (cs == null) return;
         ConfigurationSection shop = plugin.getConfig().getConfigurationSection("shop");
@@ -32,9 +41,12 @@ public final class ShopManager {
                     ConfigurationSection is = items.getConfigurationSection(iid);
                     if (is == null || !is.getBoolean("enabled", true)) continue;
                     int slot = is.getInt("slot", -1);
-                    if (slot < 0 || slot > 44) {
-                        plugin.getLogger().warning("Produkt " + id + "/" + iid + " ma zly slot (dozwolone 0-44) - pominieto.");
+                    if (slot < 0 || slot >= size) {
+                        plugin.getLogger().warning("Produkt " + id + "/" + iid + " ma zly slot (dozwolone 0-" + (size - 1) + ") - pominieto.");
                         continue;
+                    }
+                    if (Material.matchMaterial(is.getString("material", "STONE")) == null) {
+                        plugin.getLogger().warning("Produkt " + id + "/" + iid + ": nieznany material '" + is.getString("material") + "'.");
                     }
                     long price = Math.round(is.getDouble("price", 0) * 100.0);
                     cat.items.add(new ShopItem(iid, cat.id, slot, price, is));

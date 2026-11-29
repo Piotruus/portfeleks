@@ -1,7 +1,6 @@
 package pl.firestar.portfel;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
-import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -37,7 +36,7 @@ public final class MenuManager implements Listener {
 
     private record Awaiting(ShopItem item, Category back, long expires) {}
 
-    private static final int[] INTERIOR = {
+    private static final int[] DEFAULT_CLAIM_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34};
@@ -73,6 +72,14 @@ public final class MenuManager implements Listener {
         Bukkit.getScheduler().runTask(plugin, r);
     }
 
+    private int rows(String path) {
+        return ShopManager.rows(cfg(), path);
+    }
+
+    private static void set(Inventory inv, int slot, ItemStack it) {
+        if (slot >= 0 && slot < inv.getSize()) inv.setItem(slot, it);
+    }
+
     // ---------------------------------------------------------------
     //  SKLEP
     // ---------------------------------------------------------------
@@ -93,7 +100,7 @@ public final class MenuManager implements Listener {
         h.category = cat;
         String title = cfg().getString("gui.title", "&8Portfel » %category%")
                 .replace("%category%", cat.section.getString("title", cat.id));
-        h.inv = Bukkit.createInventory(h, 45, Text.c(title));
+        h.inv = Bukkit.createInventory(h, rows("gui.layout") * 9, Text.c(title));
 
         applyLayout(h.inv, "gui.layout");
         renderBars(p, h);
@@ -109,6 +116,7 @@ public final class MenuManager implements Listener {
 
     private void startAnimation(Player p, PortfelHolder h) {
         long delay = Math.max(1, cfg().getLong("gui.animation.delay-ticks", 2));
+        final int total = h.inv.getSize() / 9;
         h.anim = new BukkitRunnable() {
             int row = 0;
 
@@ -121,7 +129,7 @@ public final class MenuManager implements Listener {
                 for (ShopItem it : h.category.items) {
                     if (it.slot / 9 == row) placeItem(p, h, it);
                 }
-                if (++row > 3) cancel();
+                if (++row >= total) cancel();
             }
         }.runTaskTimer(plugin, 1L, delay);
     }
@@ -178,32 +186,25 @@ public final class MenuManager implements Listener {
     }
 
     // ---------------------------------------------------------------
-    //  Paski: kategorie (gora), /odbierz, info, saldo, nagroda (dol)
+    //  Elementy dodatkowe: info/saldo/nagroda, kategorie, gui.decor
     // ---------------------------------------------------------------
 
     private void renderBars(Player p, PortfelHolder h) {
         UUID id = p.getUniqueId();
         Map<String, String> ph = base(id);
 
-        ConfigurationSection claim = cfg().getConfigurationSection("gui.top.claim");
-        if (claim != null) {
-            int slot = claim.getInt("slot", 6);
-            boolean has = plugin.wallet().pendingTotal(id) > 0;
-            h.inv.setItem(slot, ItemBuilder.build(claim, ph, null, has ? Boolean.TRUE : null));
-            h.actions.put(slot, (pl, click) -> {
-                plugin.sound(pl, "category");
-                later(() -> openClaim(pl, h.category));
-            });
-        }
+        renderDecor(p, h, ph);
 
         ConfigurationSection b = cfg().getConfigurationSection("gui.bottom");
         if (b != null) {
             for (String key : new String[]{"info", "balance"}) {
                 ConfigurationSection s = b.getConfigurationSection(key);
-                if (s != null) h.inv.setItem(s.getInt("slot", 40), ItemBuilder.build(s, ph, null, null));
+                if (s != null && s.getBoolean("enabled", true)) {
+                    set(h.inv, s.getInt("slot", 40), ItemBuilder.build(s, ph, null, null));
+                }
             }
             ConfigurationSection d = b.getConfigurationSection("daily");
-            if (d != null) {
+            if (d != null && d.getBoolean("enabled", true)) {
                 int slot = d.getInt("slot", 42);
                 long rem = plugin.daily().remaining(id);
                 boolean ready = rem <= 0;
@@ -211,7 +212,7 @@ public final class MenuManager implements Listener {
                 dph.put("%time%", Text.duration(rem));
                 dph.put("%min%", Money.fmt(plugin.daily().min()));
                 dph.put("%max%", Money.fmt(plugin.daily().max()));
-                h.inv.setItem(slot, ItemBuilder.build(d, dph, d.getStringList(ready ? "lore-ready" : "lore-cooldown"), ready));
+                set(h.inv, slot, ItemBuilder.build(d, dph, d.getStringList(ready ? "lore-ready" : "lore-cooldown"), ready));
                 h.actions.put(slot, (pl, click) -> {
                     plugin.daily().claim(pl);
                     renderBars(pl, h);
@@ -225,11 +226,45 @@ public final class MenuManager implements Listener {
             lore.add("");
             if (sel) lore.addAll(cfg().getStringList("gui.lore-selected"));
             else lore.add(c.section.getString("cta", "&aKliknij, aby zobaczyć."));
-            h.inv.setItem(c.slot, ItemBuilder.build(c.section, ph, lore, sel));
+            set(h.inv, c.slot, ItemBuilder.build(c.section, ph, lore, sel));
             h.actions.put(c.slot, (pl, click) -> {
                 if (sel) return;
                 plugin.sound(pl, "category");
                 later(() -> openCategory(pl, c, true));
+            });
+        }
+    }
+
+    /**
+     * gui.decor.<id>: dowolne dodatkowe itemy w menu sklepu.
+     * Pola: slot, material, name, lore, glow, custom-model-data, enabled,
+     * oraz akcja po kliknieciu: command (komenda gracza), category (otworz kategorie), close: true.
+     */
+    private void renderDecor(Player p, PortfelHolder h, Map<String, String> ph) {
+        ConfigurationSection decor = cfg().getConfigurationSection("gui.decor");
+        if (decor == null) return;
+        for (String key : decor.getKeys(false)) {
+            ConfigurationSection s = decor.getConfigurationSection(key);
+            if (s == null || !s.getBoolean("enabled", true)) continue;
+            int slot = s.getInt("slot", -1);
+            if (slot < 0 || slot >= h.inv.getSize()) continue;
+            set(h.inv, slot, ItemBuilder.build(s, ph, null, null));
+
+            final String command = s.getString("command");
+            final String catId = s.getString("category");
+            final boolean close = s.getBoolean("close", false);
+            if (command == null && catId == null && !close) continue;
+            h.actions.put(slot, (pl, click) -> {
+                plugin.sound(pl, "click");
+                if (catId != null) {
+                    Category c = plugin.shop().get(catId);
+                    if (c != null) later(() -> openCategory(pl, c, true));
+                    return;
+                }
+                if (command != null) {
+                    later(() -> pl.performCommand(command.replace("%player%", pl.getName())));
+                }
+                if (close) later(pl::closeInventory);
             });
         }
     }
@@ -246,7 +281,7 @@ public final class MenuManager implements Listener {
         String key = !perm ? "gui.lore-no-permission" : (it.quantity() ? "gui.lore-qty" : "gui.lore-buy");
         lore.addAll(cfg().getStringList(key));
 
-        h.inv.setItem(it.slot, ItemBuilder.build(it.section, ph, lore, null));
+        set(h.inv, it.slot, ItemBuilder.build(it.section, ph, lore, null));
         h.actions.put(it.slot, (pl, click) -> onShopClick(pl, h, it, click));
     }
 
@@ -301,7 +336,15 @@ public final class MenuManager implements Listener {
         if (cfg().getBoolean("settings.confirm-purchase", true)) {
             later(() -> openConfirm(p, back, it, qty));
         } else {
-            purchase(p, it, qty);
+            finishPurchase(p, back, purchase(p, it, qty));
+        }
+    }
+
+    /** Po zakupie: zamyka portfel (settings.close-after-purchase) albo wraca do sklepu. */
+    private void finishPurchase(Player p, Category back, boolean ok) {
+        if (ok && cfg().getBoolean("settings.close-after-purchase", true)) {
+            later(p::closeInventory);
+        } else {
             later(() -> openCategory(p, back, false));
         }
     }
@@ -364,7 +407,8 @@ public final class MenuManager implements Listener {
     private void openConfirm(Player p, Category back, ShopItem it, int qty) {
         PortfelHolder h = new PortfelHolder(Kind.CONFIRM);
         h.category = back;
-        h.inv = Bukkit.createInventory(h, 45, Text.c(cfg().getString("gui.confirm-title", "&8Potwierdzenie")));
+        h.inv = Bukkit.createInventory(h, rows("gui.simple") * 9,
+                Text.c(cfg().getString("gui.confirm-title", "&8Potwierdzenie")));
         applyLayout(h.inv, "gui.simple");
 
         Map<String, String> ph = priceMap(p, it, qty);
@@ -373,19 +417,16 @@ public final class MenuManager implements Listener {
         ConfigurationSection can = cfg().getConfigurationSection("gui.confirm.cancel");
 
         if (prod != null) {
-            h.inv.setItem(prod.getInt("slot", 22), ItemBuilder.build(prod, ph, null, null));
+            set(h.inv, prod.getInt("slot", 22), ItemBuilder.build(prod, ph, null, null));
         }
         if (acc != null) {
             int slot = acc.getInt("slot", 20);
-            h.inv.setItem(slot, ItemBuilder.build(acc, ph, null, null));
-            h.actions.put(slot, (pl, click) -> {
-                purchase(pl, it, qty);
-                later(() -> openCategory(pl, back, false));
-            });
+            set(h.inv, slot, ItemBuilder.build(acc, ph, null, null));
+            h.actions.put(slot, (pl, click) -> finishPurchase(pl, back, purchase(pl, it, qty)));
         }
         if (can != null) {
             int slot = can.getInt("slot", 24);
-            h.inv.setItem(slot, ItemBuilder.build(can, ph, null, null));
+            set(h.inv, slot, ItemBuilder.build(can, ph, null, null));
             h.actions.put(slot, (pl, click) -> {
                 plugin.sound(pl, "click");
                 later(() -> openCategory(pl, back, false));
@@ -401,10 +442,19 @@ public final class MenuManager implements Listener {
     public void openClaim(Player p, Category back) {
         PortfelHolder h = new PortfelHolder(Kind.CLAIM);
         h.category = back;
-        h.inv = Bukkit.createInventory(h, 45, Text.c(cfg().getString("gui.claim-title", "&8Odbierz")));
+        h.inv = Bukkit.createInventory(h, rows("gui.simple") * 9,
+                Text.c(cfg().getString("gui.claim-title", "&8Odbierz")));
         renderClaim(p, h);
         p.openInventory(h.inv);
         plugin.sound(p, "open");
+    }
+
+    private int[] claimSlots() {
+        List<Integer> l = cfg().getIntegerList("gui.claim.slots");
+        if (l.isEmpty()) return DEFAULT_CLAIM_SLOTS;
+        int[] a = new int[l.size()];
+        for (int i = 0; i < a.length; i++) a[i] = l.get(i);
+        return a;
     }
 
     private void renderClaim(Player p, PortfelHolder h) {
@@ -414,9 +464,9 @@ public final class MenuManager implements Listener {
         applyLayout(h.inv, "gui.simple");
 
         ConfigurationSection back = cfg().getConfigurationSection("gui.claim.back");
-        if (back != null) {
+        if (back != null && back.getBoolean("enabled", true)) {
             int slot = back.getInt("slot", 4);
-            h.inv.setItem(slot, ItemBuilder.build(back, base(id), null, null));
+            set(h.inv, slot, ItemBuilder.build(back, base(id), null, null));
             h.actions.put(slot, (pl, click) -> {
                 plugin.sound(pl, "category");
                 Category c = h.category != null ? h.category : plugin.shop().defaultCategory();
@@ -424,18 +474,18 @@ public final class MenuManager implements Listener {
             });
         }
 
+        int[] slots = claimSlots();
         Map<String, Integer> pend = plugin.wallet().getPending(id);
         int i = 0;
         for (Map.Entry<String, Integer> e : pend.entrySet()) {
             ShopItem it = plugin.shop().findByKey(e.getKey());
-            if (it == null || i >= INTERIOR.length) continue;
-            int slot = INTERIOR[i++];
+            if (it == null || i >= slots.length) continue;
+            int slot = slots[i++];
             Map<String, String> ph = priceMap(p, it, 1);
             ph.put("%amount%", String.valueOf(e.getValue()));
-            List<String> lore = new ArrayList<>(cfg().getStringList("gui.claim.item-lore"));
-            ItemStack st = ItemBuilder.build(it.section, ph, lore, null);
+            ItemStack st = ItemBuilder.build(it.section, ph, new ArrayList<>(cfg().getStringList("gui.claim.item-lore")), null);
             st.setAmount(Math.max(1, Math.min(64, e.getValue())));
-            h.inv.setItem(slot, st);
+            set(h.inv, slot, st);
             final String key = e.getKey();
             h.actions.put(slot, (pl, click) -> {
                 int n = (click.isRightClick() || click.isShiftClick()) ? Integer.MAX_VALUE : 1;
@@ -446,7 +496,7 @@ public final class MenuManager implements Listener {
 
         if (i == 0) {
             ConfigurationSection empty = cfg().getConfigurationSection("gui.claim.empty");
-            if (empty != null) h.inv.setItem(empty.getInt("slot", 22), ItemBuilder.build(empty, base(id), null, null));
+            if (empty != null) set(h.inv, empty.getInt("slot", 22), ItemBuilder.build(empty, base(id), null, null));
         }
     }
 
@@ -488,62 +538,35 @@ public final class MenuManager implements Listener {
         plugin.wallet().addSpent(id, total);
 
         String name = Text.strip(it.section.getString("name", it.id));
+        String amount = String.valueOf(qty);
+        String price = Money.fmt(total);
         if (it.deliverToClaim()) {
             plugin.wallet().addPending(id, it.key(), qty);
-            plugin.send(p, "bought-odbierz", "%item%", name, "%amount%", String.valueOf(qty), "%price%", Money.fmt(total));
+            plugin.send(p, "bought-odbierz", "%item%", name, "%amount%", amount, "%price%", price);
         } else {
             for (int i = 0; i < qty; i++) runCommands(p, it);
-            plugin.send(p, "bought", "%item%", name, "%amount%", String.valueOf(qty), "%price%", Money.fmt(total));
+            plugin.send(p, "bought", "%item%", name, "%amount%", amount, "%price%", price);
         }
         plugin.sound(p, "buy");
-        showBossBar(p, name, total, qty);
+
+        // bossbar tylko dla kupujacego (np. "Odbierz swoje zakupy /odbierz")
+        plugin.bossBars().show(List.of(p),
+                Text.c(plugin.m(it.deliverToClaim() ? "bossbar-personal" : "bossbar-personal-instant",
+                        "%player%", p.getName(), "%item%", name, "%amount%", amount, "%price%", price)),
+                "settings.bossbar.personal");
+        // bossbar widoczny dla wszystkich graczy
+        if (it.section.getBoolean("announce", true)) {
+            plugin.bossBars().show(new ArrayList<>(Bukkit.getOnlinePlayers()),
+                    Text.c(plugin.m("bossbar-global", "%player%", p.getName(), "%item%", name,
+                            "%amount%", amount, "%price%", price)),
+                    "settings.bossbar.global");
+        }
         if (it.section.getBoolean("broadcast", false)) {
             plugin.broadcast("bought-broadcast", "%player%", p.getName(), "%item%", name);
         }
         plugin.getLogger().info("[Zakup] " + p.getName() + " kupil " + qty + "x " + it.key()
-                + " za " + Money.fmt(total) + " " + plugin.currency());
+                + " za " + price + " " + plugin.currency());
         return true;
-    }
-
-    private void showBossBar(Player p, String name, long price, int qty) {
-        ConfigurationSection c = cfg().getConfigurationSection("settings.bossbar");
-        if (c == null || !c.getBoolean("enabled", true)) return;
-        BossBar.Color color;
-        BossBar.Overlay overlay;
-        try {
-            color = BossBar.Color.valueOf(c.getString("color", "GREEN").toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            color = BossBar.Color.GREEN;
-        }
-        try {
-            overlay = BossBar.Overlay.valueOf(c.getString("overlay", "PROGRESS").toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            overlay = BossBar.Overlay.PROGRESS;
-        }
-        final BossBar bar = BossBar.bossBar(
-                Text.c(plugin.m("bossbar-bought", "%item%", name, "%price%", Money.fmt(price),
-                        "%amount%", String.valueOf(qty))),
-                1f, color, overlay);
-        p.showBossBar(bar);
-        final int total = Math.max(1, c.getInt("seconds", 4)) * 20;
-        new BukkitRunnable() {
-            int t = 0;
-
-            @Override
-            public void run() {
-                if (!p.isOnline()) {
-                    cancel();
-                    return;
-                }
-                t += 2;
-                if (t >= total) {
-                    p.hideBossBar(bar);
-                    cancel();
-                    return;
-                }
-                bar.progress(Math.max(0f, 1f - (float) t / total));
-            }
-        }.runTaskTimer(plugin, 2L, 2L);
     }
 
     public void runCommands(Player p, ShopItem it) {

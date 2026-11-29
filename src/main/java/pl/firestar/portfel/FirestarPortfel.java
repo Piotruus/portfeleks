@@ -19,6 +19,7 @@ public final class FirestarPortfel extends JavaPlugin {
     private ShopManager shop;
     private DailyReward daily;
     private MenuManager menus;
+    private BossBars bossBars;
 
     @Override
     public void onEnable() {
@@ -30,6 +31,7 @@ public final class FirestarPortfel extends JavaPlugin {
         shop = new ShopManager(this);
         shop.load();
         daily = new DailyReward(this);
+        bossBars = new BossBars(this);
         menus = new MenuManager(this);
         getServer().getPluginManager().registerEvents(menus, this);
 
@@ -51,6 +53,7 @@ public final class FirestarPortfel extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (bossBars != null) bossBars.shutdown();
         if (wallet != null) wallet.saveNow();
     }
 
@@ -71,6 +74,7 @@ public final class FirestarPortfel extends JavaPlugin {
     public ShopManager shop() { return shop; }
     public DailyReward daily() { return daily; }
     public MenuManager menus() { return menus; }
+    public BossBars bossBars() { return bossBars; }
 
     public String currency() {
         return getConfig().getString("currency.name", "vPLN");

@@ -26,6 +26,7 @@ public final class WalletManager {
     private final File file;
     private final Object ioLock = new Object();
     private volatile boolean dirty;
+    private boolean backedUp = false;
 
     private List<Map.Entry<UUID, Long>> topCache = new ArrayList<>();
     private long topCacheTime = 0;
@@ -103,6 +104,11 @@ public final class WalletManager {
         synchronized (ioLock) {
             try {
                 file.getParentFile().mkdirs();
+                if (!backedUp && file.exists()) {
+                    Files.copy(file.toPath(), new File(plugin.getDataFolder(), "data.yml.bak").toPath(),
+                            StandardCopyOption.REPLACE_EXISTING);
+                    backedUp = true;
+                }
                 Path tmp = new File(plugin.getDataFolder(), "data.yml.tmp").toPath();
                 Files.writeString(tmp, data, StandardCharsets.UTF_8);
                 Files.move(tmp, file.toPath(), StandardCopyOption.REPLACE_EXISTING);

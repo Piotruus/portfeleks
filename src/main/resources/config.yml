@@ -22,8 +22,10 @@
 #    quantity: true        - LPM kup 1 sztuke, PPM wpisz ilosc na czacie
 #    value: 61.50          - wartosc zestawu (pokazuje oszczednosc w pakietach)
 #    custom-model-data: 3  - model z resource packa (ikona w sklepie i w /odbierz)
+#    announce: false       - bez ogolnego bossbara "X zakupil Y"
 #    glow / enabled / permission / broadcast / required-slots / amount
-#  Komendy wykonuje konsola, %player% = nick. Sloty produktow: 10-16, 19-25, 28-34.
+#  Komendy wykonuje konsola, %player% = nick. Sloty liczone od 0. Rozmiar menu = liczba
+#  linii w gui.layout (1-6 rzedow); to samo dla gui.simple (potwierdzenie i /odbierz).
 # ======================================================================
 
 currency:
@@ -39,11 +41,18 @@ settings:
   top-size: 10
   join-daily-reminder: true
   notify-player-on-admin-change: true
-  bossbar:                       # pasek na gorze ekranu po zakupie
-    enabled: true
-    color: YELLOW                # BLUE GREEN PINK PURPLE RED WHITE YELLOW
-    overlay: PROGRESS            # PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20
-    seconds: 4
+  close-after-purchase: true     # po zakupie portfel sie zamyka (false = wraca do sklepu)
+  bossbar:                       # kolory: BLUE GREEN PINK PURPLE RED WHITE YELLOW
+    personal:                    # tylko dla kupujacego (np. "Odbierz swoje zakupy /odbierz")
+      enabled: true
+      color: GREEN
+      overlay: PROGRESS          # PROGRESS NOTCHED_6 NOTCHED_10 NOTCHED_12 NOTCHED_20
+      seconds: 8
+    global:                      # widoczny dla WSZYSTKICH graczy ("X zakupil Y")
+      enabled: true
+      color: YELLOW
+      overlay: PROGRESS
+      seconds: 6
   transfer:
     enabled: true                # /portfel przelej <gracz> <kwota>
     min: 0.10
@@ -88,14 +97,14 @@ gui:
     - "R_______R"
     - "W_______W"
     - "R_______R"
-    - "OWWWWWWWO"
+    - "ORWWWWWRO"
   simple:                        # okno potwierdzenia i /odbierz
     layout:
       - "ORGGGGGRO"
       - "R_______R"
       - "W_______W"
       - "R_______R"
-      - "OWWWWWWWO"
+      - "ORWWWWWRO"
   legend:
     O: {material: ORANGE_STAINED_GLASS_PANE, name: "&7", hide-tooltip: true}
     R: {material: RED_STAINED_GLASS_PANE, name: "&7", hide-tooltip: true}
@@ -117,18 +126,32 @@ gui:
   lore-selected:
     - "&a▌ &#7DFF8FAktualnie wybrana kategoria."
 
-  # Przycisk /odbierz (prawy gorny)
-  top:
-    claim:
+  # DODATKOWE ITEMY w menu sklepu (dowolna liczba). Pola: slot, material, name, lore,
+  # glow, custom-model-data, enabled oraz akcja po kliknieciu:
+  #   command: "odbierz"   - gracz wykonuje komende
+  #   category: klucze     - otwiera kategorie
+  #   close: true          - zamyka menu
+  decor:
+    star:
+      enabled: false
+      slot: 6
+      material: NETHER_STAR
+      name: "{sc}{g:FFD400:FFF27A:l}Sklep serwerowy{/g}{/sc}"
+      lore:
+        - ""
+        - " &8 ▫ &7Doładowanie portfela kupisz na &fwww.firestar.pl"
+        - " &8 ▫ &7Aktualna promocja: &#FF00D9-%discount%%"
+    claim_button:
+      enabled: false
       slot: 6
       material: ENDER_CHEST
       name: "{sc}{g:FF7A00:FFC266:l}Odbierz zakupy{/g}{/sc}"
       lore:
         - ""
         - " &8 ▫ &7Do odebrania: &#FF9A2E%pending% &7szt."
-        - " &8 ▫ &7Klucze i pakiety trafiają do &f/odbierz&7."
         - ""
         - "&a▌ &#7DFF8FKliknij, aby otworzyć."
+      command: "odbierz"
 
   # Dolny rzad: po lewej info, srodek saldo, po prawej nagroda
   bottom:
@@ -199,6 +222,7 @@ gui:
 
   # Okno /odbierz
   claim:
+    slots: [10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34]
     back:
       slot: 4
       material: ARROW
@@ -426,13 +450,13 @@ shop:
         - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
         - " &8 ▫ &7Doładowanie zakupisz na &#FF6A00www.firestar.pl"
         - " &8 ▫ &7FireBox trafi do &#FF6A00/odbierz&7."
-      # Komenda nadajaca FireBox (jak podales). Jesli nazwa jest inna - zmien tutaj:
+      # Komenda nadajaca FireBox (wpisana dokladnie tak, jak podales). Zmien tutaj, jesli trzeba:
       commands:
-        - "nadaj-skrzynie 2 %player%"
+        - "anadaj-skrzynke 2 %player%"
 
   pakiety:
     maly:
-      slot: 20
+      slot: 11
       price: 49.99
       value: 61.5
       material: IRON_BLOCK
@@ -458,7 +482,7 @@ shop:
         - "getcase give %player% eventowa 3"
         - "getcase give %player% zwierzakow 3"
     sredni:
-      slot: 22
+      slot: 13
       price: 99.99
       value: 134.0
       material: GOLD_BLOCK
@@ -484,7 +508,7 @@ shop:
         - "getcase give %player% eventowa 6"
         - "getcase give %player% zwierzakow 5"
     duzy:
-      slot: 24
+      slot: 15
       price: 199.99
       value: 282.0
       material: ORANGE_CONCRETE
@@ -510,6 +534,68 @@ shop:
         - "getcase give %player% kostiumow 12"
         - "getcase give %player% eventowa 12"
         - "getcase give %player% zwierzakow 12"
+    fire:
+      slot: 30
+      price: 62.99
+      value: 93.99
+      material: MAGMA_BLOCK
+      deliver: odbierz
+      glow: true
+      name: "{sc}&fPakiet {g:FF1A00:FF8A5C:l}FIRE{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:FF1A00:FF8A5C:l}▌{/g} {g:FF1A00:FF8A5C}Informacje:{/g}"
+        - " &8 ▫ &7Wartość zestawu: &c&m%value% %currency%"
+        - " &8 ▫ &7Koszt pakietu: &#FF4D2E%price% %currency% &8(&a-%percent%%&8)"
+        - " &8 ▫ &7Oszczędzasz: &#FF4D2E%save% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#FF4D2Ewww.firestar.pl"
+        - ""
+        - "{g:FF1A00:FF8A5C:l}▌{/g} {g:FF1A00:FF8A5C}Zawartość pakietu:{/g}"
+        - " &8 ▫ &fRanga {g:FF1A00:FF8A5C:l}FIRE{/g} &fna &#FF4D2E14 dni"
+        - " &8 ▫ &f2x {sc}{g:FF2BD6:FFA3EE:l}Klucz Kostiumów{/g}{/sc}"
+        - " &8 ▫ &f2x {sc}{g:00D9FF:B3FFFF:l}Klucz Eventowy{/g}{/sc}"
+        - " &8 ▫ &f3x {sc}{g:FFD400:FFF27A:l}Klucz Zwierzaków{/g}{/sc}"
+        - ""
+        - " &8 ▫ &7Klucze trafią do &#FF4D2E/odbierz&7."
+        - " &8 ▫ &7Masz już tę rangę? Czas się &#7DFF8Fdoliczy&7."
+      commands:
+        - "lp user %player% parent addtemp fire 14d accumulate"
+        - "getcase give %player% kostiumow 2"
+        - "getcase give %player% eventowa 2"
+        - "getcase give %player% zwierzakow 3"
+    bogacza:
+      slot: 32
+      price: 267.99
+      value: 405.98
+      material: DIAMOND_BLOCK
+      deliver: odbierz
+      glow: true
+      broadcast: true
+      name: "{sc}&fPakiet {g:00B7FF:8FE3FF:l}Bogacza{/g}{/sc}"
+      lore:
+        - ""
+        - "{g:00B7FF:8FE3FF:l}▌{/g} {g:00B7FF:8FE3FF}Informacje:{/g}"
+        - " &8 ▫ &7Wartość zestawu: &c&m%value% %currency%"
+        - " &8 ▫ &7Koszt pakietu: &#33C9FF%price% %currency% &8(&a-%percent%%&8)"
+        - " &8 ▫ &7Oszczędzasz: &#33C9FF%save% %currency%"
+        - " &8 ▫ &7Czy stać cię na zakup?: %afford%"
+        - " &8 ▫ &7Doładowanie zakupisz na &#33C9FFwww.firestar.pl"
+        - ""
+        - "{g:00B7FF:8FE3FF:l}▌{/g} {g:00B7FF:8FE3FF}Zawartość pakietu:{/g}"
+        - " &8 ▫ &f2x {sc}{g:FF3300:FFAA00:l}FireBox{/g}{/sc}"
+        - " &8 ▫ &f16x {sc}{g:FF2BD6:FFA3EE:l}Klucz Kostiumów{/g}{/sc}"
+        - " &8 ▫ &f16x {sc}{g:00D9FF:B3FFFF:l}Klucz Eventowy{/g}{/sc}"
+        - " &8 ▫ &f16x {sc}{g:FFD400:FFF27A:l}Klucz Zwierzaków{/g}{/sc}"
+        - ""
+        - " &8 ▫ &7Klucze trafią do &#33C9FF/odbierz&7."
+        - " &8 ▫ &7Najbardziej opłacalny pakiet."
+      commands:
+        - "anadaj-skrzynke 2 %player%"
+        - "anadaj-skrzynke 2 %player%"
+        - "getcase give %player% kostiumow 16"
+        - "getcase give %player% eventowa 16"
+        - "getcase give %player% zwierzakow 16"
 
 # ----------------------------------------------------------------------
 # WIADOMOSCI (tekst = czat; sekcja = chat/title/subtitle/actionbar/fade-in/stay/fade-out)
@@ -546,7 +632,10 @@ messages:
   qty-cancelled: "&#FF0000&l✘ &7Anulowano zakup&f!"
   qty-invalid: "&#FF0000&l✘ &7Nieprawidłowa ilość&f! &7Podaj liczbę od &f1 &7do &f%max%&7."
   bought-broadcast: "&#FFE300⭐ &7Gracz &f%player% &7zakupił &f%item%&7!"
-  bossbar-bought: "&#1EFF00&l✔ &7Kupiono &f%item% &8(&fx%amount%&8) &7za &#FEFF00%price% %currency%"
+  # Bossbary po zakupie: %player% %item% %amount% %price%
+  bossbar-personal: "&fOdbierz swoje zakupy &a/odbierz"
+  bossbar-personal-instant: "&#1EFF00&l✔ &7Zakupiono &f%item% &8(&fx%amount%&8)"
+  bossbar-global: "&f%player% &7zakupił &#FFE23D%item% &8(&fx%amount%&8)"
   daily-wait:
     chat: "&#FF0000&l✘ &7Musisz poczekać jeszcze &f%time% &7aby odebrać nagrodę&f!"
     subtitle: "&7Poczekaj jeszcze &f%time%&7!"
